@@ -1,4 +1,24 @@
-1. 🧠 Query Planner
+User Query
+    │
+    ▼
+┌─────────────────┐
+│  Query Planner  │  → writes {"steps": ["sql_agent", "analytics_agent"]}
+│  LlmAgent       │    to session.state["plan"]
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│  Custom Executor│  → reads session.state["plan"]
+│  (loops steps)  │    dynamically calls each sub-agent in order
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│  Aggregator     │
+│  LlmAgent       │
+└─────────────────┘
+
+1. Query Planner
 This is your orchestrator LLM Agent. It holds:
 
 Knowledge of all downstream agents (their names, inputs, outputs, capabilities)
@@ -6,14 +26,14 @@ Table/data schema details
 The user's raw query
 
 Its job: understand the query, rewrite it for clarity, and produce a structured execution plan — essentially a list of steps, which agents to call, in what order, and with what inputs.
-ADK supports implementing a planner to break down complex tasks before execution — this is explicitly described as an advanced configuration that "enables multi-step reasoning and planning, helping agents actively adapt to task complexity and choose sub-agents or tools more effectively through a structured problem-solving approach." Firecrawl
-2. ⚙️ Executor
+2. Executor
 This maps to a SequentialAgent (or a mix of Sequential + Parallel depending on the plan).
 A SequentialAgent executes its sub-agents in a linear sequence — each agent runs one after the other. This is perfect for automated, multi-step tasks like a "Plan and Execute" pipeline. Google
-If some steps are independent of each other, you can fan out using a ParallelAgent inside the sequence. For example, you could use a SequentialAgent to orchestrate the overall workflow while using a ParallelAgent to fetch independent data simultaneously, then gather all results at the end. Google Cloud
 State is passed between agents using output_key on the shared session.state, so each executor step knows exactly what the previous step produced.
-3. 📋 Answer Aggregator
+3. Answer Aggregator
 This is a final LLM Agent that reads all the outputs from the executor steps (via shared session state) and synthesizes a coherent final answer for the user. The pattern uses output_key to write to shared session.state so each agent in the chain knows exactly where to pick up the work — the aggregator reads everything accumulated there.
 
 NOTE: 
 The planner writes a structured plan to session.state, and the executor is a Custom Agent that reads and dynamically dispatches it.
+
+
